@@ -1,4 +1,4 @@
-# Windsock
+# Beenary
 
 A flight tracker and logbook with an original design. Static files, hosted on GitHub Pages. Accounts and saved data use Firebase.
 

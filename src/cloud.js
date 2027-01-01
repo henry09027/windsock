@@ -1,14 +1,21 @@
 // Google sign-in and storage through Firebase. Bundled into lib/cloud.js by `npm run build`.
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { getAuth, initializeAuth, indexedDBLocalPersistence, GoogleAuthProvider, OAuthProvider, onAuthStateChanged, signInWithPopup, signInWithCredential, reauthenticateWithPopup, deleteUser, signOut } from 'firebase/auth';
 import { getFirestore, collection, doc, getDoc, getDocs, writeBatch } from 'firebase/firestore/lite';
 
 let auth, db;
-export function init(config, onUser) {
-  const app = initializeApp(config); auth = getAuth(app); db = getFirestore(app);
+/** In the iOS app the sign-in windows are native, so the browser pop-up code is left out. */
+export function init(config, onUser, native) {
+  const app = initializeApp(config); auth = native ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app); db = getFirestore(app);
   onAuthStateChanged(auth, u => onUser(u && { uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '' }));
 }
 export function signIn() { const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return signInWithPopup(auth, p); }
+/** Completes a native sign-in with the token that Google or Apple returned. */
+export const signInWith = c => signInWithCredential(auth, c.providerId === 'apple.com' ? new OAuthProvider('apple.com').credential({ idToken: c.idToken, rawNonce: c.nonce }) : GoogleAuthProvider.credential(c.idToken, c.accessToken));
+/** Proves it is really them before deleting. Firebase requires a recent sign-in. */
+export const confirmPopup = () => reauthenticateWithPopup(auth, auth.currentUser.providerData[0]?.providerId === 'apple.com' ? new OAuthProvider('apple.com') : new GoogleAuthProvider());
+export const removeUser = () => deleteUser(auth.currentUser);
+export const provider = () => auth.currentUser?.providerData[0]?.providerId;
 export const leave = () => signOut(auth);
 
 const home = uid => doc(db, 'users', uid), shelf = uid => collection(db, 'users', uid, 'flights');

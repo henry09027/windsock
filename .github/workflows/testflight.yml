@@ -1,0 +1,27 @@
+name: Send to TestFlight
+on: workflow_dispatch
+permissions: { contents: read }
+concurrency: testflight
+jobs:
+  upload:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Check the secrets are filled in
+        env: { A: '${{ secrets.ASC_KEY_ID }}', B: '${{ secrets.ASC_ISSUER_ID }}', C: '${{ secrets.ASC_KEY_P8 }}', D: '${{ secrets.APPLE_TEAM_ID }}' }
+        run: |
+          for v in A:ASC_KEY_ID B:ASC_ISSUER_ID C:ASC_KEY_P8 D:APPLE_TEAM_ID; do n=${v%%:*}; [ -n "${!n}" ] || { echo "::error::Missing secret ${v#*:}"; exit 1; }; done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && npm test && npm run ios
+      - run: scripts/archive.sh
+        env: { BUILD_NUMBER: '${{ github.run_number }}' }
+      - name: Sign and upload
+        env: { KEY_ID: '${{ secrets.ASC_KEY_ID }}', ISSUER: '${{ secrets.ASC_ISSUER_ID }}', P8: '${{ secrets.ASC_KEY_P8 }}', TEAM: '${{ secrets.APPLE_TEAM_ID }}' }
+        run: |
+          set -euo pipefail
+          umask 077; KEY="$RUNNER_TEMP/key.p8"; trap 'rm -f "$KEY"' EXIT; printf '%s\n' "$P8" > "$KEY"
+          P="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$P"; plutil -insert method -string app-store-connect "$P"; plutil -insert destination -string upload "$P"; plutil -insert signingStyle -string automatic "$P"; plutil -insert teamID -string "$TEAM" "$P"
+          xcodebuild -exportArchive -archivePath build/Beenary.xcarchive -exportPath build/out -exportOptionsPlist "$P" -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"

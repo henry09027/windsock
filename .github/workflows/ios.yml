@@ -1,0 +1,32 @@
+name: iOS build check
+on:
+  push: { branches: [ios-app] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm test && npm run ios
+      - run: xcodebuild -version
+      - name: Compile for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build | grep -E 'error:|warning: .*(App/|Info.plist)|BUILD' 
+      - name: Rehearse the release build
+        run: scripts/archive.sh
+      - name: Launch and take a picture
+        run: |
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot $U && xcrun simctl bootstatus $U -b >/dev/null
+          xcrun simctl install $U dd/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch $U com.henry09027.windsock; sleep 25
+          xcrun simctl io $U screenshot app.png
+          xcrun simctl spawn $U launchctl list | grep com.henry09027.windsock
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshot, path: app.png }
