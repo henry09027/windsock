@@ -1,0 +1,10 @@
+{
+  "name": "windsock",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/cloud.js --bundle --minify --format=esm --target=es2022 --legal-comments=eof --outfile=lib/cloud.js",
+    "test": "node test/unit.mjs"
+  },
+  "devDependencies": { "esbuild": "^0.28.2", "firebase": "^13.5.1" }
+}
