@@ -2,6 +2,7 @@
 import { firebaseConfig } from '../config.js';
 import { S, save, wipe, pack, unpack, hooks } from './store.js';
 import { merge } from './sync.js';
+import { isApp, native } from './platform.js';
 
 export const acct = { ready: !firebaseConfig, on: !!firebaseConfig, user: null, state: '', at: 0 };
 let cloud, tell = () => {}, timer, running, again;
@@ -14,7 +15,7 @@ export async function start(onChange) {
     acct.ready = true; acct.user = u;
     if (u) { if (S.meta.owner && S.meta.owner !== u.uid) wipe(); S.meta.owner = u.uid; if (!S.set.name && u.name) S.set.name = u.name.split(' ')[0].slice(0, 40); save(true); }
     tell(true); if (u) sync();
-  });
+  }, isApp);
   addEventListener('online', sync); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - acct.at > 6e4) sync(); });
 }
 /** Brings in changes from other devices, then sends ours. Returns true once both copies match. */
@@ -55,12 +56,21 @@ function quick(L, base, R) {
   for (const k of new Set([...Object.keys(b.base), ...Object.keys(pick(base, true))])) if (b.base[k] !== base[k]) push[k] = L[k] ?? null;
   return { out: { ...a.out, ...b.out }, push, base: { ...a.base, ...b.base } };
 }
-export async function signIn() {
+export async function signIn(kind = 'google') {
   if (!cloud) throw new Error('Sign-in couldn’t load. Check your connection and reload the page.');
-  try { await cloud.signIn(); } catch (e) {
-    const c = e?.code || ''; if (/closed-by-user|cancelled/.test(c)) return;
+  try { if (isApp) await cloud.signInWith(await native.credential(kind)); else await cloud.signIn(); } catch (e) {
+    const c = `${e?.code || ''} ${isApp ? e?.message || '' : ''}`; if (/closed-by-user|cancel|error 1001/i.test(c)) return;
+    if (isApp) throw new Error('Sign-in didn’t work. Check your connection and try again.');
     throw new Error(/popup-blocked/.test(c) ? 'Your browser blocked the Google window. Allow pop-ups for this site and try again.' : /unauthorized-domain/.test(c) ? 'This web address isn’t on the approved list in Firebase yet.' : /operation-not-allowed|configuration-not-found/.test(c) ? 'Google sign-in isn’t switched on in Firebase yet.' : 'Google sign-in didn’t work. Try again in a minute.');
   }
 }
 export async function signOut() { clearTimeout(timer); if (running) await running; clearTimeout(timer); await cloud.leave(); acct.user = null; acct.state = ''; wipe(); }
-export async function eraseAccount() { clearTimeout(timer); if (running) await running; clearTimeout(timer); await cloud.erase(acct.user.uid); await cloud.leave(); acct.user = null; acct.state = ''; wipe(); }
+/** Deletes the stored data and the sign-in itself. They confirm with Google or Apple first. */
+export async function eraseAccount() {
+  const uid = acct.user.uid;
+  if (isApp) { if (await native.confirm(cloud.provider()) !== uid) { await native.forget(); throw new Error('other-account'); } } else await cloud.confirmPopup();
+  clearTimeout(timer); if (running) await running; clearTimeout(timer);
+  await cloud.erase(uid); if (isApp) await native.removeUser(); else await cloud.removeUser();
+  await cloud.leave().catch(() => {});
+  acct.user = null; acct.state = ''; wipe();
+}

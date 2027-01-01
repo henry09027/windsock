@@ -4,6 +4,7 @@ import * as M from './model.js';
 import { S } from './store.js';
 import { PROVIDERS, WX } from './api.js';
 import { acct } from './account.js';
+import { isApp } from './platform.js';
 
 const { ap } = M, tzOf = c => ap(c)?.tz || 'UTC';
 export const T = (t, c) => `<time datetime="${t ? new Date(t).toISOString() : ''}">${clock(t, tzOf(c), S.set.h12)}</time>`;
@@ -13,7 +14,7 @@ const cc = new Intl.DisplayNames(['en'], { type: 'region' });
 const ctry = c => { try { return cc.of(c); } catch { return c; } };
 const face = () => `<a class="face" href="#/settings" aria-label="Account and settings">${acct.user?.photo ? `<img src="${esc(acct.user.photo)}" alt="" referrerpolicy="no-referrer">` : acct.user ? `<span>${esc((acct.user.name || acct.user.email || '?')[0].toUpperCase())}</span>` : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.7"/><path d="M4.5 20c.8-4 3.600-6 7.500-6s6.700 2 7.500 6"/></svg>'}</a>`;
 const head = (t, x = '') => `<div class="head"><h1>${t}</h1><div class="tools">${x}${face()}</div></div>`;
-const google = '<button class="btn go" data-act="signin">Continue with Google</button>';
+const google = `<span class="row">${isApp ? '<button class="btn ink" data-act="signin" data-with="apple">Sign in with Apple</button>' : ''}<button class="btn go" data-act="signin" data-with="google">Continue with Google</button></span>`;
 const back = (h, t) => `<p><a href="${h}">‹ ${t}</a></p>`;
 
 const plus = f => { const n = Math.round((Date.parse(localDate(M.arrT(f), tzOf(f.arr.iata))) - Date.parse(localDate(M.depT(f), tzOf(f.dep.iata)))) / DAY); return n ? `<sup>${n > 0 ? '+' : ''}${n}</sup>` : ''; };
@@ -128,10 +129,11 @@ export function settings() {
 <label class="f"><span>Where you got the key</span>${sel('provider', Object.entries(PROVIDERS).map(([k, p]) => [k, p.name]))}</label><p class="small"><a href="${PROVIDERS[s.provider].url}" target="_blank" rel="noopener">Get a key from ${PROVIDERS[s.provider].name}</a></p>
 <label class="f"><span>Key</span><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="${s.key ? 'Saved' : 'Paste your key'}"></label><div class="row"><button class="btn go" data-act="key">Save key</button>${s.key ? '<button class="btn" data-act="nokey">Remove key</button>' : ''}</div>
 <p class="small soft" style="margin-top:10px">${u ? 'The key is saved to your account, so it’s there on your other devices.' : 'The key stays in this browser.'} Lookups send it only to ${PROVIDERS[s.provider].name}. This month you’ve used roughly ${S.use.n} units from this device.</p>
-<h2>Alerts</h2><label class="check"><input type="checkbox" data-set="alerts" ${s.alerts ? 'checked' : ''}> Notify me about changes</label><label class="check"><input type="checkbox" data-set="quiet" ${s.quiet ? 'checked' : ''}> Only the important ones</label><p class="small soft">Alerts arrive while Windsock is open. A website with no server can’t check flights once it’s closed.</p>
+<h2>Alerts</h2><label class="check"><input type="checkbox" data-set="alerts" ${s.alerts ? 'checked' : ''}> Notify me about changes</label><label class="check"><input type="checkbox" data-set="quiet" ${s.quiet ? 'checked' : ''}> Only the important ones</label><p class="small soft">${isApp ? 'Your iPhone reminds you a day and three hours before each departure, even when the app is closed. Gate and delay changes are only checked while it’s open.' : 'Alerts arrive while Windsock is open. A website with no server can’t check flights once it’s closed.'}</p>
 <h2>Display</h2><div class="two"><label class="f"><span>Theme</span>${sel('theme', [['auto', 'Match device'], ['light', 'Light'], ['dark', 'Dark']])}</label><label class="f"><span>Clock</span>${sel('h12', [['false', '24 hour'], ['true', '12 hour']])}</label><label class="f"><span>Distance</span>${sel('unit', [['km', 'Kilometres'], ['mi', 'Miles']])}</label><label class="f"><span>Temperature</span>${sel('temp', [['C', 'Celsius'], ['F', 'Fahrenheit']])}</label></div>
 <label class="f"><span>Your name, shown to people you share with</span><input data-set="name" maxlength="40" value="${esc(s.name)}"></label>
-<h2>Your data</h2><p>${u ? 'Your account keeps a copy of everything here. You can also download one.' : 'Everything is kept in this browser. Download a backup to be safe.'}</p><div class="row"><button class="btn" data-act="backup">Save backup</button><button class="btn" data-act="import">Import</button><button class="btn" data-act="csv">Export CSV</button><button class="btn danger" data-act="wipe">Delete everything</button></div>
+<h2>Your data</h2><p>${u ? 'Your account keeps a copy of everything here. You can also download one.' : 'Everything is kept in this browser. Download a backup to be safe.'}</p><div class="row"><button class="btn" data-act="backup">Save backup</button><button class="btn" data-act="import">Import</button><button class="btn" data-act="csv">Export CSV</button><button class="btn danger" data-act="wipe">${u ? 'Delete account' : 'Delete everything'}</button></div>
+<p class="small" style="margin-top:14px"><a href="https://henry09027.github.io/windsock/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
 <h2>Sources</h2><p class="small soft">Schedules and live positions: AeroDataBox. Forecasts: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). Usual routes and photos: <a href="https://www.adsbdb.com/" target="_blank" rel="noopener">adsbdb</a>. Airports: OurAirports. Airlines: <a href="https://openflights.org/data.php" target="_blank" rel="noopener">OpenFlights</a> (ODbL). Map: Natural Earth. Don’t use Windsock for navigation or to decide when to leave for the airport without checking with your airline.</p>`;
 }
 

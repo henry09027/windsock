@@ -1,0 +1,30 @@
+{
+  "appId": "com.henry09027.windsock",
+  "appName": "Windsock",
+  "webDir": "www",
+  "backgroundColor": "#07161b",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": [
+        "google.com",
+        "apple.com"
+      ]
+    }
+  },
+  "experimental": {
+    "ios": {
+      "spm": {
+        "packageTraits": {
+          "@capacitor-firebase/authentication": [
+            "Google"
+          ]
+        },
+        "swiftToolsVersion": "6.1"
+      }
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { acct, start, sync, signIn, signOut, eraseAccount } from './account.js';
+import { isApp, native, SITE } from './platform.js';
 import { S, load, save, saved, restore, wipe, backup } from './store.js';
 import * as M from './model.js';
 import * as A from './api.js';
@@ -13,12 +14,14 @@ const LL = c => { const a = M.ap(c); return a && [a.lon, a.lat]; };
 const route = () => location.hash.replace(/^#\/?/, '').split('/');
 
 /* ---------- basics ---------- */
+/** In the iOS app, the phone itself reminds you, even when the app is closed. */
+let rt; function remind() { if (!isApp) return; clearTimeout(rt); rt = setTimeout(() => native.remind(S.set.alerts ? V.upcoming(S.flights).filter(f => f.source !== 'sample' && M.phase(f) === 'scheduled') : []).catch(() => {}), 1500); }
 let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, 4500); }
-function commit() { save(); if (!saved) toast('This browser would not save your changes. Save a backup.'); render(); }
+function commit() { save(); remind(); if (!saved) toast('This browser would not save your changes. Save a backup.'); render(); }
 function open(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); fillList(); }
 const close = () => dlg.close();
 function fillList() { const d = $('#apl', dlg); if (d) d.innerHTML = [...M.ref.ap.values()].filter(a => a.size > 0).map(a => `<option value="${a.iata}">${esc(a.city)}, ${esc(a.name)}</option>`).join(''); }
-function download(name, text, type) { const a = document.createElement('a'); a.href = text instanceof Blob ? URL.createObjectURL(text) : URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2e4); }
+function download(name, text, type) { if (isApp) return native.shareFile(name, text).catch(() => toast('That file couldn’t be shared.')); const a = document.createElement('a'); a.href = text instanceof Blob ? URL.createObjectURL(text) : URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2e4); }
 function theme() { const t = S.set.theme, d = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = d ? 'dark' : 'light'; globe?.draw(); }
 function syncCfg() { A.cfg.key = S.set.key; A.cfg.provider = S.set.provider; }
 A.cfg.onCall = n => { const m = new Date().toISOString().slice(0, 7); if (S.use.m !== m) S.use = { m, n: 0 }; S.use.n += n; save(); };
@@ -98,9 +101,10 @@ async function refresh(f, loud) {
       const d = M.depT(f) - now(); if (f.ac?.reg && d > 0 && d < 25 * HOUR && now() - (f.inbound?.at || x.inbAt || 0) > 45 * MIN) { x.inbAt = now(); f.inbound = await A.inbound(f) || f.inbound; }
     } else x.err = 'The data service has no record of this flight on that date yet.';
   } catch (e) { x.err = e.message; }
-  ui.busy.delete(f.id); save(); quietRender(); extras(f);
+  ui.busy.delete(f.id); save(); remind(); quietRender(); extras(f);
 }
 async function notify(t, f) {
+  if (isApp) { if (S.set.alerts) native.say(t, `${f.dep.iata} to ${f.arr.iata}`).catch(() => toast(t)); else toast(t); return; }
   if (!S.set.alerts || !('Notification' in window) || Notification.permission !== 'granted') return toast(t);
   const i = S.people.findIndex(p => p.flights.includes(f)), url = location.pathname + (i < 0 ? `#/flight/${f.id}` : `#/friend/${i}/${f.id}`), reg = await navigator.serviceWorker?.getRegistration();
   try { reg ? reg.showNotification(t, { body: `${f.dep.iata} to ${f.arr.iata}`, tag: f.id + t, icon: 'icons/icon-192.png', data: url }) : new Notification(t); } catch { toast(t); }
@@ -138,7 +142,7 @@ const forms = {
   },
   paste(d, form) { const m = /#\/add\/([\w-]+)/.exec(d.url); if (!m || !offer(m[1])) { const e = $('[data-err]', form); e.textContent = 'That isn’t a Windsock link, or part of it is missing.'; e.hidden = false; } }
 };
-function shareLink(L) { return `${location.origin}${location.pathname}#/add/${b64(JSON.stringify({ n: S.set.name || 'Friend', f: L.map(M.shareable) }))}`; }
+function shareLink(L) { return `${isApp ? SITE : location.origin + location.pathname}#/add/${b64(JSON.stringify({ n: S.set.name || 'Friend', f: L.map(M.shareable) }))}`; }
 async function share(L) { if (!L.length) return toast('Add a flight first, then share it.'); const url = shareLink(L.slice(0, 25)); try { if (navigator.share) return await navigator.share({ title: 'My flights', url }); await navigator.clipboard.writeText(url); toast('Link copied.'); } catch (e) { if (e.name !== 'AbortError') open(`<h1 id="dlg-t">Your link</h1><label class="f" style="margin-top:12px"><span>Copy this</span><textarea rows="5" readonly>${esc(url)}</textarea></label><button class="btn" data-act="close">Close</button>`); } }
 function offer(code) {
   try { const d = JSON.parse(unb64(code)), L = (Array.isArray(d.f) ? d.f : []).slice(0, 25).map(f => M.clean({ ...f, id: undefined })).filter(Boolean); if (!L.length) return false;
@@ -179,7 +183,7 @@ async function importFile(file) {
 /* ---------- actions ---------- */
 const act = {
   sheet: () => scrollTo({ top: scrollY > 60 ? 0 : innerHeight * .5, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
-  signin: async () => { try { await signIn(); } catch (e) { toast(e.message); } },
+  signin: async e => { try { await signIn(e?.dataset.with); } catch (e) { toast(e.message); } },
   syncnow: async () => toast(await sync() ? 'Saved to your account.' : 'Couldn’t reach your account. Try again in a minute.'),
   signout: async () => { const ok = await sync(); open(V.dlg.ask('Sign out?', ok ? 'Your flights stay in your account. They’ll be cleared from this device.' : '<b>Some changes haven’t been saved to your account.</b> Signing out now clears them from this device for good.', 'Sign out', 'signout2', !ok)); },
   signout2: async () => { close(); await signOut(); afterAccount(); toast('Signed out.'); },
@@ -201,7 +205,7 @@ const act = {
   async alldelays(e) { e.disabled = true; e.textContent = 'Loading…'; ui.allErr = ''; try { ui.all = await A.allDelays(); } catch (x) { ui.allErr = x.message; } quietRender(); },
   key: () => { const k = $('#key').value.trim(); if (!k) return toast('Paste your key first.'); S.set.key = k; syncCfg(); commit(); toast(acct.user ? 'Key saved to your account.' : 'Key saved on this device.'); tick(); }, nokey: () => { S.set.key = ''; syncCfg(); commit(); },
   restore: () => { restore(pending); pending = null; close(); syncCfg(); theme(); location.hash = '#/flights'; render(); toast('Backup restored.'); },
-  wipe: () => open(V.dlg.ask('Delete everything?', `This removes your flights, logbook, people and key from ${acct.user ? 'your account and this device' : 'this browser'}. It can’t be undone.`, 'Delete everything', 'wipe2', 1)), wipe2: async () => { close(); try { if (acct.user) await eraseAccount(); else wipe(); } catch { return toast('Your account couldn’t be reached, so nothing was deleted. Try again in a minute.'); } afterAccount(); location.hash = '#/flights'; }
+  wipe: () => open(V.dlg.ask(acct.user ? 'Delete your account?' : 'Delete everything?', acct.user ? 'This deletes your account and its flights, logbook, people and key, here and on every device. You’ll confirm by signing in once more. It can’t be undone.' : 'This removes your flights, logbook, people and key from this device. It can’t be undone.', acct.user ? 'Delete account' : 'Delete everything', 'wipe2', 1)), wipe2: async () => { const was = !!acct.user; close(); try { if (acct.user) await eraseAccount(); else wipe(); } catch (x) { return toast(x?.message === 'other-account' ? 'That’s a different account. Nothing was deleted.' : 'Your account wasn’t deleted. Check your connection and try again.'); } if (was) toast('Your account and its data are deleted.'); afterAccount(); location.hash = '#/flights'; }
 };
 function afterAccount() { syncCfg(); theme(); quietRender(); if (!dlg.open) drawMap(true); }
 async function refreshInbound(f) { const d = M.depT(f) - now(); if (f.ac?.reg && d > 0 && d < 25 * HOUR) try { f.inbound = await A.inbound(f); save(); quietRender(); } catch { /* shown on next refresh */ } }
@@ -210,7 +214,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-act]
 document.addEventListener('change', async e => {
   const t = e.target; if (t.id === 'file' && t.files[0]) return importFile(t.files[0]); if (t.dataset.act === 'heat') return act.heat(t); const k = t.dataset.set; if (!k) return;
   let v = t.type === 'checkbox' ? t.checked : k === 'h12' ? t.value === 'true' : t.value;
-  if (k === 'alerts' && v) { if (!('Notification' in window)) { v = false; toast('On iPhone, add Windsock to your Home Screen first, then turn alerts on there.'); } else if (await Notification.requestPermission() !== 'granted') { v = false; toast('Notifications are blocked in your browser settings.'); } }
+  if (k === 'alerts' && v && isApp) { if (!await native.allow()) { v = false; toast('Notifications are off. Turn them on for this app in iPhone Settings.'); } } else if (k === 'alerts' && v) { if (!('Notification' in window)) { v = false; toast('On iPhone, add Windsock to your Home Screen first, then turn alerts on there.'); } else if (await Notification.requestPermission() !== 'granted') { v = false; toast('Notifications are blocked in your browser settings.'); } }
   S.set[k] = v; syncCfg(); theme(); commit();
 });
 document.addEventListener('input', e => { if (e.target.id !== 'apq') return; const r = $('#apr'), q = e.target.value.trim(); r.hidden = !q; r.innerHTML = q ? V.results(q) : ''; });
@@ -223,5 +227,5 @@ document.addEventListener('error', e => { if (e.target.classList?.contains('phot
   load(); theme();
   try { const [a, b] = await Promise.all(['airports', 'airlines'].map(n => fetch(`data/${n}.json`).then(r => { if (!r.ok) throw r; return r.json(); }))); M.setReference(a, b); } catch { view.innerHTML = '<p class="err">Windsock couldn’t load its airport list. Check your connection and reload.</p>'; return; }
   load(); syncCfg(); globe = new Globe($('#map'), p => { location.hash = p.href; }); globe.lamps = [...M.ref.ap.values()].filter(x => x.size === 2).map(x => [x.lon, x.lat]); go(); start(moved => { if (moved) afterAccount(); else if (route()[0] === 'settings') quietRender(); }); globe.load('data/').catch(() => toast('The map couldn’t load.'));
-  setInterval(tick, 30 * 1000); setTimeout(tick, 1500); navigator.serviceWorker?.register('sw.js').catch(() => {});
+  setInterval(tick, 30 * 1000); setTimeout(tick, 1500); remind(); if (!isApp) navigator.serviceWorker?.register('sw.js').catch(() => {});
 })();
