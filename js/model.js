@@ -240,5 +240,5 @@ export function toCsv(fl) {
 }
 export function toIcs(fl) {
   const z = t => new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, ''), e = s => String(s || '').replace(/([\\;,])/g, '\\$1').replace(/\n/g, '\\n');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Windsock//EN', ...fl.flatMap(f => ['BEGIN:VEVENT', `UID:${f.id}@windsock`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(depT(f))}`, `DTEND:${z(arrT(f))}`, `SUMMARY:${e(`${f.no} ${f.dep.iata}-${f.arr.iata}`)}`, `LOCATION:${e(ap(f.dep.iata).name)}`, `DESCRIPTION:${e([airlineName(f.al), f.dep.term && `Terminal ${f.dep.term}`, f.dep.gate && `Gate ${f.dep.gate}`, f.seat && `Seat ${f.seat}`].filter(Boolean).join(', '))}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Beenary//EN', ...fl.flatMap(f => ['BEGIN:VEVENT', `UID:${f.id}@windsock`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(depT(f))}`, `DTEND:${z(arrT(f))}`, `SUMMARY:${e(`${f.no} ${f.dep.iata}-${f.arr.iata}`)}`, `LOCATION:${e(ap(f.dep.iata).name)}`, `DESCRIPTION:${e([airlineName(f.al), f.dep.term && `Terminal ${f.dep.term}`, f.dep.gate && `Gate ${f.dep.gate}`, f.seat && `Seat ${f.seat}`].filter(Boolean).join(', '))}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
 }
