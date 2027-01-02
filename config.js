@@ -10,4 +10,4 @@ export const firebaseConfig = {
 };
 // Address of the relay in server/, which gives signed-in people live data without a key of their own.
 // Leave empty to require a personal key.
-export const sharedApi = '';
+export const sharedApi = 'https://beenary.henry09027.workers.dev';
