@@ -9,11 +9,14 @@ export function km(a, b) {
 }
 export const estMinutes = d => Math.round(d / 840 * 60 + 35);
 
+// Airports whose listed town is not the city people fly to.
+const SERVES = { TPE: 'Taipei', NRT: 'Tokyo', HND: 'Tokyo', ICN: 'Seoul', KIX: 'Osaka', ITM: 'Osaka', CDG: 'Paris', ORY: 'Paris', BVA: 'Paris', LGW: 'London', STN: 'London', LTN: 'London', LHR: 'London', LCY: 'London', EWR: 'New York', MXP: 'Milan', LIN: 'Milan', BGY: 'Milan', FCO: 'Rome', CIA: 'Rome', KUL: 'Kuala Lumpur', IAD: 'Washington', DCA: 'Washington', ARN: 'Stockholm', CPH: 'Copenhagen', BRU: 'Brussels', CRL: 'Brussels', HEL: 'Helsinki', ATH: 'Athens', OSL: 'Oslo', MUC: 'Munich', FRA: 'Frankfurt', HHN: 'Frankfurt', DMK: 'Bangkok', BKK: 'Bangkok', CGK: 'Jakarta', GRU: 'São Paulo', GIG: 'Rio de Janeiro', EZE: 'Buenos Aires', YYZ: 'Toronto', YUL: 'Montreal', DFW: 'Dallas', IAH: 'Houston', CTS: 'Sapporo', PVG: 'Shanghai', SHA: 'Shanghai', PEK: 'Beijing', PKX: 'Beijing', DPS: 'Bali', NCE: 'Nice', ZRH: 'Zurich', GVA: 'Geneva' };
 export const ref = { ap: new Map(), al: {}, icao: new Map(), alIcao: new Map() };
 export function setReference(airports, airlines) {
   ref.ap.clear(); ref.icao.clear(); ref.alIcao.clear();
-  for (const [iata, icao, name, city, cc, lat, lon, tz, size] of airports) {
-    const a = { iata, icao, name, city: city || name, cc, lat, lon, tz, size };
+  for (const [iata, icao, name, town, cc, lat, lon, tz, size] of airports) {
+    const city = SERVES[iata] || (town || name).replace(/\s*\(.*\)$/, '').split(/[,/]/)[0].trim();
+    const a = { iata, icao, name, city, cc, lat, lon, tz, size };
     ref.ap.set(iata, a); if (icao) ref.icao.set(icao, a);
   }
   ref.al = airlines;

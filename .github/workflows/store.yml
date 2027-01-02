@@ -1,0 +1,16 @@
+name: Prepare the App Store page
+on:
+  workflow_dispatch:
+    inputs: { build: { description: 'Build number to attach (blank for the newest)', required: false, type: string } }
+permissions: { contents: read }
+concurrency: store
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node scripts/store.mjs
+        env: { ASC_KEY_ID: '${{ secrets.ASC_KEY_ID }}', ASC_ISSUER_ID: '${{ secrets.ASC_ISSUER_ID }}', ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}', WANT_BUILD: '${{ inputs.build }}' }

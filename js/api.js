@@ -1,5 +1,5 @@
 // Network calls. Schedules come from AeroDataBox: through our relay for signed-in people, or directly with their own key.
-// Live positions come with them. Weather and usual routes come from open services with no key.
+// Live positions come with them. Weather comes from an open service with no key.
 import { ap, parseNo, ref } from './model.js';
 import { MIN, HOUR, DAY, spanMin, localDate, uid } from './util.js';
 
@@ -93,8 +93,8 @@ export const airportDelay = iata => memo('d' + iata, 20 * MIN, async () => dly(a
 export const allDelays = () => memo('dall', 20 * MIN, async () => { const r = await adb('/airports/delays', 6); return (Array.isArray(r) ? r : []).map(dly).filter(d => ref.icao.has(d.icao)); });
 export const board = (iata, from, to) => memo(`b${iata}${from}`, 4 * MIN, async () => {
   const r = await adb(`/flights/airports/iata/${iata}/${from}/${to}?direction=Both&withLeg=true&withCancelled=true&withCodeshared=false&withCargo=false&withPrivate=false&withLocation=false`);
-  const row = other => x => { const d = x.departure || (other === 'arr' ? x.movement : null), a = x.arrival || (other === 'dep' ? x.movement : null), me = mv(other === 'arr' ? d : a), ot = mv(other === 'arr' ? a : d); return { no: x.number, al: x.airline?.name, status: x.status, other: ot.iata || '', otherName: (other === 'arr' ? a : d)?.airport?.name || '', at: me, model: x.aircraft?.model }; };
-  const s = (a, b) => (a.at.sched || 0) - (b.at.sched || 0);
+  const row = other => x => { const d = x.departure || (other === 'arr' ? x.movement : null), a = x.arrival || (other === 'dep' ? x.movement : null), me = mv(other === 'arr' ? d : a), ot = mv(other === 'arr' ? a : d); return { no: String(x.number || '').replace(/\s+/g, ''), al: x.airline?.name, status: x.status, other: ot.iata || '', otherName: (other === 'arr' ? a : d)?.airport?.name || '', at: me, model: x.aircraft?.model }; };
+  const when = x => x.at.rev ?? x.at.sched ?? 0, s = (a, b) => when(a) - when(b);
   return { dep: (r?.departures || []).map(row('arr')).sort(s), arr: (r?.arrivals || []).map(row('dep')).sort(s) };
 });
 /** Flights from A to B on a local date (two half-day boards). */
@@ -112,11 +112,3 @@ export async function weather(iata, at = Date.now()) {
   const h = r.hourly, i = h.time.findIndex(t => t * 1000 > at - 30 * MIN); if (i < 0) return null;
   return { temp: h.temperature_2m[i], code: h.weather_code[i], wind: h.wind_speed_10m[i], gust: h.wind_gusts_10m[i], dir: h.wind_direction_10m[i], vis: h.visibility[i], rain: h.precipitation_probability[i] };
 }
-const adsbdb = p => memo('a' + p, DAY, async () => { const r = await get('https://api.adsbdb.com/v0/' + p); return r.ok ? (await r.json()).response : null; });
-/** Usual route for a flight number: no times, no key needed. */
-export async function usualRoute(no) {
-  const p = parseNo(no); if (!p) return null;
-  for (const c of new Set([p.no, p.cs])) { const r = (await adsbdb('callsign/' + c))?.flightroute; if (ap(r?.origin?.iata_code) && ap(r?.destination?.iata_code)) return { from: r.origin.iata_code, to: r.destination.iata_code, cs: r.callsign_icao || p.cs }; }
-  return null;
-}
-export async function photo(reg) { const a = (await adsbdb('aircraft/' + encodeURIComponent(reg)))?.aircraft; return a ? { img: a.url_photo || undefined, model: `${a.manufacturer} ${a.type}`, hex: a.mode_s } : null; }

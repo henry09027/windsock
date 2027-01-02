@@ -1,0 +1,12 @@
+{
+  "locale": "en-GB",
+  "subtitle": "Flight tracker and logbook",
+  "promotionalText": "Follow your flight from gate to baggage belt, then watch every trip you’ve taken play out across the globe.",
+  "description": "Beenary keeps your flights in one calm, clear place.\n\nADD A FLIGHT IN SECONDS\nEnter the flight number and date. Beenary fills in the times, terminal, gate and aircraft.\n\nKNOW WHERE YOU STAND\n• Countdown to departure or landing\n• Terminal, gate, check-in desk and baggage belt\n• Delay outlook, with the reasons behind it\n• Where your incoming plane is\n• Time between connecting flights\n• Weather at both ends\n\nREMINDERS THAT COME TO YOU\nYour iPhone reminds you 24 and 3 hours before departure, even when the app is closed.\n\nA LOGBOOK WORTH KEEPING\nDistance, hours, countries, airlines and airports, by year or for all time. Bring in past trips from a CSV or calendar file.\n\nPLAY YOUR FLIGHTS\nWatch a plane fly every trip you’ve taken across a night-time globe, then save it as a video. Or make a share card of your year.\n\nAIRPORTS\nDeparture boards, local weather and delays around the world.\n\nSign in with Apple or Google to get live flight data and keep your flights on every device. You can also use Beenary without an account and enter flights by hand. No adverts and no tracking.\n\nLive data comes from third parties, has a daily allowance and can be late or incomplete. Always check with your airline.",
+  "keywords": "flight,tracker,logbook,airport,gate,delay,departures,travel,trip,plane,airline,map,boarding",
+  "supportUrl": "https://henry09027.github.io/windsock/support.html",
+  "marketingUrl": "https://henry09027.github.io/windsock/",
+  "privacyPolicyUrl": "https://henry09027.github.io/windsock/privacy.html",
+  "primaryCategory": "TRAVEL",
+  "reviewNotes": "No demo account is needed. The app works without signing in: on the first screen choose “Try sample flights” to see flights, the logbook, the flight film (Logbook, Play my flights) and the share card.\n\nLive flight lookup needs an account. Use Sign in with Apple, then Add, and enter any flight operating today, for example BA11.\n\nAccount deletion: tap the round account button at the top right, scroll to Your data, and choose Delete account.\n\nFlight data comes from AeroDataBox. Notifications are local reminders before departure."
+}

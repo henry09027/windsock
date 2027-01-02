@@ -26,7 +26,7 @@ Signed-in people get live data through the relay in `server/`, a Cloudflare Work
 
 Schedules, gates, delays and live positions need an AeroDataBox key from RapidAPI or API.Market. Enter it in Settings. It is saved to your account when you are signed in, otherwise in that browser. **Never commit a key to this repository.**
 
-Weather and usual routes need no key.
+Weather needs no key.
 
 ## Limits of a static site
 

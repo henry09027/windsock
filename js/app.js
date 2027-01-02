@@ -59,7 +59,7 @@ function drawMap(refit) {
   const many = (L, pre, color) => { for (const f of L) { routes.push(routeOf(f, { color, dash: M.phase(f) === 'scheduled' })); for (const c of [f.dep.iata, f.arr.iata]) if (!points.some(x => x.label === c)) points.push(dot(c)); const q = plane(f, pre + f.id); if (q) planes.push({ ...q, color }); } };
   if (p === 'flight') { const { f } = current(); if (f) { routes = [routeOf(f)]; points = [dot(f.dep.iata), dot(f.arr.iata)]; if (f.inbound && M.phase(f) !== 'landed' && M.ap(f.inbound.from)) { routes.push({ a: LL(f.inbound.from), b: LL(f.dep.iata), color: '--ring', dash: true, width: 1.5 }); points.push(dot(f.inbound.from)); } const q = plane(f); if (q) planes = [q]; fit = [LL(f.dep.iata), LL(f.arr.iata)]; } }
   else if (p === 'log') { const L = V.yearLog(ui.year), m = L.routes[0]?.[1] || 1; routes = L.routes.map(([k, n]) => { const [x, y] = k.split('–'); return { a: LL(x), b: LL(y), width: 1.5 + 3.5 * n / m, alpha: .5 + .5 * n / m }; }); points = L.airports.map(([c, n], i) => dot(c, { r: 3 + 4 * n / L.airports[0][1], label: i < 12 ? c : '' })); fit = points.map(x => x.at); }
-  else if (p === 'airports' && ui.all) { points = ui.all.map(d => { const c = M.ap(d.icao), s = Math.max(d.dep?.index || 0, d.arr?.index || 0), k = s >= 3.5 ? '--bad' : s >= 2 ? '--warn' : '--ok'; return dot(c.iata, { label: s >= 2 ? c.iata : '', r: 3 + s * 1.5, fill: k, color: k, alpha: .6 }); }); }
+  else if (p === 'airports' && ui.all) { points = ui.all.map(d => { const c = M.ap(d.icao), s = Math.max(d.dep?.index || 0, d.arr?.index || 0), k = s >= 3.5 ? '--late3' : s >= 2 ? '--late2' : '--late1'; return dot(c.iata, { label: s >= 2 ? c.iata : '', r: 3 + s * 1.5, fill: k, color: k, alpha: .6 }); }); }
   else if (p === 'airport' && M.ap(a)) { points = [dot(a, { r: 6 })]; fit = [LL(a)]; }
   else { many(V.upcoming(S.flights), '#/flight/'); fit = points.map(x => x.at); }
   globe.set({ routes, points, planes }, refit && fit?.length ? fit : null);
@@ -74,7 +74,6 @@ async function extras(f) {
   const x = X[f.id] ||= {}, t = now(), jobs = [];
   if (M.arrT(f) > t - 3 * HOUR) for (const [k, c, at] of [['depWx', f.dep.iata, M.depT(f)], ['arrWx', f.arr.iata, M.arrT(f)]]) if (!x[k]) jobs.push(A.weather(c, at).then(w => x[k] = w).catch(() => {}));
   if (f.source !== 'sample') {
-    if (f.ac?.reg && !f.ac.img && !x.ph) { x.ph = 1; jobs.push(A.photo(f.ac.reg).then(r => { if (r) { f.ac.img = r.img; f.ac.model ||= r.model; f.ac.hex ||= r.hex; if (r.img) { f.ac.by = 'airport-data.com'; f.ac.url = undefined; } save(); } }).catch(() => {})); }
   }
   if (jobs.length) { await Promise.all(jobs); quietRender(); }
 }
@@ -118,7 +117,7 @@ const forms = {
   async find(d) {
     const p = M.parseNo(d.no); if (!p) return showFound('That doesn’t look like a flight number. Try something like BA117.', 1);
     showFound('<p>Looking…</p>');
-    if (!A.source()) { let r = null; try { r = await A.usualRoute(p.no); } catch { /* offline */ } if (!dlg.open) return; mode('hand', { no: p.no, date: d.date, ...r }); return showFound(r ? `<p>${esc(p.no)} usually flies ${r.from} to ${r.to}. Check that and add the times from your ticket. ${sharedApi ? 'Sign in and Beenary fills these in for you.' : 'With a flight data key, Beenary fills these in.'}</p>` : `<p>Add the details from your ticket. ${sharedApi ? 'Sign in and Beenary fills these in for you.' : 'With a flight data key, Beenary fills these in.'}</p>`); }
+    if (!A.source()) { mode('hand', { no: p.no, date: d.date }); return showFound(`<p>Add the details from your ticket. ${sharedApi ? 'Sign in and Beenary fills these in for you.' : 'With a flight data key, Beenary fills these in.'}</p>`); }
     found = await A.byNumber(p.no, d.date);
     showFound(found.length ? `<ul class="list">${found.map((f, i) => `<li><button class="item" data-act="pick" data-i="${i}"><span class="grow"><b class="num">${f.dep.iata} ${clock(f.dep.sched, M.ap(f.dep.iata).tz)} → ${f.arr.iata} ${clock(f.arr.sched, M.ap(f.arr.iata).tz)}</b><br><span class="small soft">${esc(M.airlineName(f.al))} ${esc(f.no)}</span></span><span>Add</span></button></li>`).join('')}</ul>` : '<p>No flight with that number on that date. Check the date at the departure airport, or add it by hand.</p>');
   },

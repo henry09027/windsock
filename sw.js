@@ -1,5 +1,5 @@
 // Keeps the app and its reference data available offline. Live lookups always go to the network.
-const V = 'windsock-12';
+const V = 'windsock-13';
 const FILES = ['./', 'css/app.css', 'config.js', 'js/account.js', 'js/app.js', 'js/api.js', 'js/card.js', 'js/film.js', 'js/map.js', 'js/model.js', 'js/platform.js', 'js/store.js', 'js/sync.js', 'js/util.js', 'js/views.js', 'lib/cloud.js', 'lib/d3-array.min.js', 'lib/d3-geo.min.js', 'lib/topojson-client.min.js', 'data/airports.json', 'data/airlines.json', 'data/colours.json', 'data/countries-110m.json', 'data/countries-50m.json', 'icons/icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('windsock-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));

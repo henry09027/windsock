@@ -1,4 +1,4 @@
-:root{/* globe, always night */--sea:#0c252d;--land:#1d4244;--coast:#33686a;--border:#2a5557;--grid:#13323b;--night:rgba(3,10,14,.34);--glow:rgba(116,211,196,.34);--lamp:#ffdf9e;--label:#eef7f4;--halo:rgba(6,20,25,.9);--route:#ff8a2b;--ring:#7fd6c6;--space:#07161b;
+:root{/* globe, always night */--sea:#0c252d;--land:#1d4244;--coast:#33686a;--border:#2a5557;--grid:#13323b;--night:rgba(3,10,14,.34);--glow:rgba(116,211,196,.34);--lamp:#ffdf9e;--label:#eef7f4;--halo:rgba(6,20,25,.9);--route:#ff8a2b;--ring:#7fd6c6;--space:#07161b;--late1:#7fd6a0;--late2:#ffc46b;--late3:#ff7a6b;
 /* sheet */--bg:#f1f6f4;--paper:#fff;--ink:#0f2a2f;--soft:#4a6468;--rule:#ccdbd8;--act:#9c3d00;--go:#ff8a2b;--ongo:#241000;--tint:#e0ece9;--mark:#14716a;--ok:#1a6b4a;--warn:#8a5000;--bad:#b02a1c;--okb:#d8eee3;--warnb:#fae6c6;--badb:#f9dcd6;--mono:Arial,Helvetica,sans-serif;color-scheme:light}
 [data-theme=dark]{--bg:#0f2329;--paper:#16313a;--ink:#e9f3f1;--soft:#a2bbbc;--rule:#2b4b53;--act:#ffad6b;--tint:#1a3b42;--mark:#7fd6c6;--ok:#84d8ae;--warn:#f5c070;--bad:#ff9f92;--okb:#173d31;--warnb:#40300f;--badb:#48231e;color-scheme:dark}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -63,7 +63,9 @@ dialog.film{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;bo
 @media(min-width:900px){.nudge{display:flex}}
 /* iPhone gives date and time boxes a width and height of their own. Taking off the native skin makes them fit the grid. */
 .f input,.f select{-webkit-appearance:none;appearance:none;display:block;max-width:100%;height:48px;min-height:0;margin:0;line-height:1.25}.f input[type=file]{height:auto;padding:12px 11px}.f textarea{display:block}
-.f input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.25em}.f select{padding-right:34px;background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(-45deg,transparent 50%,var(--soft) 50%);background-size:7px 7px;background-position:right 19px center,right 12px center;background-repeat:no-repeat}
+.f input[type=date],.f input[type=time]{padding-top:0;padding-bottom:0;line-height:46px}.f input::-webkit-date-and-time-value{text-align:left;margin:0;height:46px;min-height:46px;line-height:46px}.f select{padding-right:34px;background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(-45deg,transparent 50%,var(--soft) 50%);background-size:7px 7px;background-position:right 19px center,right 12px center;background-repeat:no-repeat}
 .seg button:focus-visible{outline-offset:-3px}h1:focus{outline:0}#found:empty{display:none}
 dialog:not(.film){border-radius:14px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:20px 18px}dialog form>.row:last-child{position:sticky;bottom:-20px;margin:4px -18px -20px;padding:12px 18px 20px;background:var(--bg);border-top:1px solid var(--rule)}
 dialog .seg button{padding:6px 4px}
+.list .code{min-width:3em}.btn+.small,.btn+p.small{margin-top:8px}
+.cells.two>div:last-child:nth-child(odd){grid-column:1/-1}.f input::file-selector-button{font:inherit;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--ink);padding:5px 11px;margin-right:11px}
