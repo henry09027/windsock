@@ -71,7 +71,7 @@ export async function eraseAccount() {
   const uid = acct.user.uid;
   if (isApp) { if (await native.confirm(cloud.provider()) !== uid) { await native.forget(); throw new Error('other-account'); } } else await cloud.confirmPopup();
   clearTimeout(timer); if (running) await running; clearTimeout(timer);
-  await cloud.erase(uid); if (isApp) await native.removeUser(); else await cloud.removeUser();
+  await hooks.onErase(); await cloud.erase(uid); if (isApp) await native.removeUser(); else await cloud.removeUser();
   await cloud.leave().catch(() => {});
   acct.user = null; acct.state = ''; wipe();
 }

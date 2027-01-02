@@ -29,5 +29,13 @@ try {
   for (let n = 0; n < 5; n++) assert.equal((await go(F('BA4' + n), B)).status, 200);
   r = await go(F('BA50'), C); assert.deepEqual([r.status, (await r.json()).why], [429, 'month']);
   assert.equal(hits.filter(h => !/BA13/.test(h[0])).length, 10);                                                                                // 10 x 2 units = the cap exactly
+  // Shared trips
+  const send = (t, body, method = 'POST') => fetch(base + '/trips', { method, headers: { Origin: 'https://beenary.app', 'Content-Type': 'application/json', ...(t && { Authorization: 'Bearer ' + t }) }, body: method === 'POST' ? JSON.stringify(body) : undefined });
+  const T = (no = 'BA11') => ({ n: 'Ann', f: [{ no, seat: '1A', pnr: 'HIDE', notes: 'HIDE', dep: { iata: 'LHR', sched: Date.now() }, arr: { iata: 'SIN', sched: Date.now() + 5e7 }, source: 'api' }] });
+  assert.equal((await send(null, T())).status, 401); for (const x of [{}, { f: [] }, { f: [{ no: '<b>' }] }, { f: [{ ...T().f[0], dep: { iata: 'x' } }] }]) assert.equal((await send(A, x)).status, 400); assert.equal((await send(A, { ...T(), pad: 'x'.repeat(3e4) })).status, 413);
+  const one = T(); r = await send(A, one); const { code } = await r.json(); assert.match(code, /^[A-Z2-9]{10}$/); assert.equal((await (await send(A, one)).json()).code, code);
+  b = await (await fetch(`${base}/trips/${code}`)).text(); assert.ok(b.includes('BA11') && !/HIDE|1A|ann/.test(b)); assert.equal((await fetch(`${base}/trips/AAAAAAAAAA`)).status, 404);
+  for (let n = 0; n < 19; n++) assert.equal((await send(A, T('BA' + (100 + n)))).status, 200); assert.equal((await send(A, T('BA999'))).status, 429);
+  const bobs = (await (await send(B, T())).json()).code; await send(A, null, 'DELETE'); assert.equal((await fetch(`${base}/trips/${code}`)).status, 404); assert.equal((await fetch(`${base}/trips/${bobs}`)).status, 200);
   console.log('relay ok');
 } finally { try { process.kill(-dev.pid); } catch { /* gone */ } srv.close(); srv.closeAllConnections(); setTimeout(() => { rmSync(dir, { recursive: true, force: true }); process.exit(process.exitCode); }, 500); }

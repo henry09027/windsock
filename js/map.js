@@ -74,7 +74,7 @@ export class Globe {
     for (const r of this.data.routes) {
       c.beginPath(); path({ type: 'LineString', coordinates: [r.a, r.b] }); c.strokeStyle = v(r.color || '--route'); c.globalAlpha = r.alpha ?? 1; c.lineWidth = r.width || 2; c.setLineDash(r.dash ? [5, 5] : []); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
     }
-    c.font = '700 12.5px B612, sans-serif'; const used = [];
+    c.font = '700 12.5px Arial, Helvetica, sans-serif'; const used = [];
     for (const p of this.data.points) {
       if (!this.seen(p.at)) continue; const [x, y] = proj(p.at); if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
       c.beginPath(); c.arc(x, y, p.r || 4.5, 0, 7); c.fillStyle = v(p.fill || '--sea'); c.globalAlpha = p.alpha ?? 1; c.fill(); c.globalAlpha = 1; c.strokeStyle = v(p.color || '--ring'); c.lineWidth = 1.8; c.stroke();

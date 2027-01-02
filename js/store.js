@@ -4,7 +4,7 @@ import { stable } from './sync.js';
 const K = 'windsock.v1';
 export const blank = () => ({ flights: [], people: [], stars: [], set: { key: '', provider: 'rapid', unit: 'km', temp: 'C', h12: false, theme: 'auto', alerts: false, quiet: false, name: '' }, use: { m: '', n: 0 }, meta: { owner: '', rev: '', base: {} } });
 export let S = blank(); export let saved = true;
-export const hooks = { onSave() {} };
+export const hooks = { onSave() {}, async onErase() {} };
 const keep = (x, raw) => x && Object.assign(x, { inbound: raw.inbound || undefined, stats: raw.stats || undefined, loc: raw.loc || undefined, arch: raw.arch || undefined });
 const flightList = a => (Array.isArray(a) ? a : []).map(f => keep(clean(f), f)).filter(Boolean);
 const peopleList = a => (Array.isArray(a) ? a : []).map(p => ({ name: String(p?.name || 'Friend').slice(0, 40), flights: flightList(p?.flights) }));

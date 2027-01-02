@@ -156,19 +156,20 @@ export function connection(a, b) {
 /* ---------- logbook ---------- */
 export function logbook(all, now = Date.now()) {
   const fl = all.filter(f => phase(f, now) === 'landed');
-  const c = { ap: {}, al: {}, ac: {}, rt: {}, cc: {}, tail: {} }, add = (o, k) => { if (k) o[k] = (o[k] || 0) + 1; };
+  const c = { ap: {}, al: {}, ac: {}, rt: {}, cc: {} }, add = (o, k) => { if (k) o[k] = (o[k] || 0) + 1; };
   let dist = 0, air = 0, late = 0, lost = 0; const ds = [], byMonth = Array(12).fill(0), byDay = Array(7).fill(0), taxi = [];
   for (const f of fl) {
     const d = distance(f); dist += d; air += Math.max(0, arrT(f) - depT(f)); ds.push([d, f]);
-    for (const k of [f.dep.iata, f.arr.iata]) { add(c.ap, k); if (ap(k)) c.cc[ap(k).cc] = 1; }
-    add(c.al, f.al); add(c.ac, f.ac?.model); add(c.tail, f.ac?.reg); add(c.rt, [f.dep.iata, f.arr.iata].sort().join('–'));
+    for (const k of [f.dep.iata, f.arr.iata]) add(c.ap, k);
+    for (const k of new Set([ap(f.dep.iata)?.cc, ap(f.arr.iata)?.cc])) add(c.cc, k);
+    add(c.al, f.al); add(c.ac, f.ac?.model); add(c.rt, [f.dep.iata, f.arr.iata].sort().join('–'));
     const l = delay(f.arr); if (l >= 15) late++; if (l > 0) lost += l;
     const D = new Date(localDate(f.dep.sched, ap(f.dep.iata)?.tz || 'UTC')); byMonth[D.getUTCMonth()]++; byDay[(D.getUTCDay() + 6) % 7]++;
     if (f.dep.run && f.dep.rev && f.dep.run > f.dep.rev) taxi.push((f.dep.run - f.dep.rev) / MIN);
   }
   ds.sort((x, y) => x[0] - y[0]);
   const top = o => Object.entries(o).sort((x, y) => y[1] - x[1]);
-  return { fl, n: fl.length, dist, air, late, lost, taxi: median(taxi), short: ds[0], long: ds.at(-1), airports: top(c.ap), airlines: top(c.al), aircraft: top(c.ac), tails: top(c.tail), routes: top(c.rt), countries: Object.keys(c.cc), byMonth, byDay };
+  return { fl, n: fl.length, dist, air, late, lost, taxi: median(taxi), short: ds[0], long: ds.at(-1), airports: top(c.ap), airlines: top(c.al), aircraft: top(c.ac), routes: top(c.rt), lands: top(c.cc), countries: Object.keys(c.cc), byMonth, byDay };
 }
 
 /* ---------- cleaning untrusted records (share links, files) ---------- */

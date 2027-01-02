@@ -50,6 +50,14 @@ async function relay(path) {
   const why = (await r.json().catch(() => ({}))).why;
   throw new ApiError({ day: 'You’ve used today’s live lookups. They reset at midnight UTC, or you can add your own key in Settings.', month: 'Beenary’s shared live data has run out for this month. Flights you entered still work, or you can add your own key in Settings.', plan: 'Beenary’s shared live data is at its limit for now. You can add your own key in Settings.', signin: 'Sign in again for live flight data.', bad: 'The data service does not cover that flight or date.' }[why] || 'Live data isn’t available right now. Try again in a minute.', why || 'srv');
 }
+/** Stores a trip with the relay and returns its short code. */
+export async function saveTrip(trip) {
+  const r = await send('POST', JSON.stringify(trip)); if (r.ok) return (await r.json()).code;
+  throw new ApiError(r.status === 429 ? 'You’ve made a lot of links today. Try again tomorrow.' : r.status === 401 ? 'Sign in again to share.' : 'The link couldn’t be made. Try again in a minute.', 'trip');
+}
+export async function readTrip(code) { const r = await get(`${cfg.shared}/trips/${code}`); if (r.status === 404) return null; if (!r.ok) throw new ApiError('That link couldn’t be opened. Try again in a minute.', 'trip'); return r.json(); }
+export const dropTrips = async () => { const r = await send('DELETE'); if (!r.ok) throw new ApiError('trips', 'trip'); };
+async function send(method, body) { const t = await cfg.token(); try { return await fetch(cfg.shared + '/trips', { method, body, headers: { Authorization: 'Bearer ' + t, ...(body && { 'Content-Type': 'application/json' }) } }); } catch { throw new ApiError('You seem to be offline. Try again when you’re connected.', 'net'); } }
 const ts = t => { const s = t?.utc; if (!s) return undefined; const v = Date.parse(s.replace(' ', 'T')); return Number.isFinite(v) ? v : undefined; };
 const mv = m => ({ iata: m?.airport?.iata || ref.icao.get(m?.airport?.icao)?.iata, sched: ts(m?.scheduledTime), rev: ts(m?.revisedTime) ?? ts(m?.predictedTime), run: ts(m?.runwayTime), term: m?.terminal, gate: m?.gate, desk: m?.checkInDesk, belt: m?.baggageBelt });
 export function fromAdb(r) {
