@@ -75,7 +75,7 @@ export class Film {
     if (out > 0) { c.globalAlpha = out; this.text(c, this.title, 64, 1440, F(54), C.ink, 'left', 620); this.text(c, this.label, W - 64, 1440, F(54), C.go, 'right'); const n = Math.min(this.lands.length, 14); for (let j = 0; j < n; j++) this.flagAt(c, this.lands[j], 92 + j * 68, 1510, 28); c.globalAlpha = 1; }
     const show = 1 - intro; if (show <= 0) return; c.globalAlpha = show; const whole = t >= this.end, n = whole ? this.legs.length : i + (p > .5 ? 1 : 0), km = whole ? this.total : mix(l.before, l.km, p), lands = whole ? this.lands.length : p > .5 ? l.lands : this.legs[i - 1]?.lands || 1;
     [[num(n), n === 1 ? 'flight' : 'flights', 64, 'left'], [num(km * un), this.unit, W / 2, 'center'], [num(lands), lands === 1 ? 'country' : 'countries', W - 64, 'right']].forEach(([a, b, x, s]) => { this.text(c, a, x, 1672, F(88), C.ink, s); this.text(c, b, x, 1722, F(34, 400), C.soft, s); });
-    // Progress is our striped windsock, unrolled.
+    // Progress is our orange and white stripes.
     const x0 = 64, x1 = W - 64, q = clamp((t - INTRO) / (this.end - INTRO)), y = 1796; c.fillStyle = '#17353d'; c.fillRect(x0, y, x1 - x0, 14); for (let x = x0, j = 0; x < mix(x0, x1, q); x += 34, j++) { c.fillStyle = j % 2 ? C.ink : C.go; c.fillRect(x, y, Math.min(34, mix(x0, x1, q) - x), 14); }
     this.text(c, 'Beenary', W / 2, 1870, F(32), C.soft, 'center'); c.globalAlpha = 1;
   }

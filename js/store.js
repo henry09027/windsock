@@ -1,7 +1,7 @@
 // The copy kept on this device. account.js mirrors it to the signed-in person's account.
 import { clean, same } from './model.js';
 import { stable } from './sync.js';
-const K = 'windsock.v1';
+const K = 'beenary.v1', OLD = 'windsock.v1';                       // OLD: where versions before January 2027 kept it
 export const blank = () => ({ flights: [], stars: [], set: { key: '', provider: 'rapid', unit: 'km', temp: 'C', h12: false, theme: 'auto', alerts: false, quiet: false, name: '' }, use: { m: '', n: 0 }, meta: { owner: '', rev: '', base: {} } });
 export let S = blank(); export let saved = true;
 export const hooks = { onSave() {}, async onErase() {} };
@@ -10,8 +10,8 @@ const flightList = a => (Array.isArray(a) ? a : []).map(f => keep(clean(f), f)).
 const starList = a => (Array.isArray(a) ? a : []).filter(x => /^[A-Z]{3}$/.test(x));
 const settings = o => { const s = blank().set; for (const k in s) if (typeof o?.[k] === typeof s[k]) s[k] = o[k]; if (!['rapid', 'market'].includes(s.provider)) s.provider = 'rapid'; return s; };
 const merge = d => !d || typeof d !== 'object' ? blank() : { flights: flightList(d.flights), stars: starList(d.stars), set: settings(d.set), use: { m: String(d.use?.m || ''), n: +d.use?.n || 0 }, meta: { owner: String(d.meta?.owner || ''), rev: String(d.meta?.rev || ''), base: d.meta?.base && typeof d.meta.base === 'object' ? d.meta.base : {} } };
-export function load() { try { S = merge(JSON.parse(localStorage.getItem(K) || 'null')); } catch { S = blank(); } }
-export function save(quiet) { try { localStorage.setItem(K, JSON.stringify(S)); saved = true; } catch { saved = false; } if (!quiet) hooks.onSave(); }
+export function load() { try { S = merge(JSON.parse(localStorage.getItem(K) || localStorage.getItem(OLD) || 'null')); } catch { S = blank(); } }
+export function save(quiet) { try { localStorage.setItem(K, JSON.stringify(S)); localStorage.removeItem(OLD); saved = true; } catch { saved = false; } if (!quiet) hooks.onSave(); }
 export function restore(d) { const { set: { key }, meta } = S; S = merge(d); S.set.key ||= key; S.meta = meta; save(); }
 export function wipe() { S = blank(); save(true); }
 /** Backup without the data key or account details, so the file is safe to pass around. */

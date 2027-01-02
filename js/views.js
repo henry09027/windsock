@@ -4,7 +4,7 @@ import * as M from './model.js';
 import { S } from './store.js';
 import { PROVIDERS, WX, source, cfg } from './api.js';
 import { acct } from './account.js';
-import { isApp } from './platform.js';
+import { isApp, SITE } from './platform.js';
 
 const { ap } = M, tzOf = c => ap(c)?.tz || 'UTC';
 export const T = (t, c) => `<time datetime="${t ? new Date(t).toISOString() : ''}">${clock(t, tzOf(c), S.set.h12)}</time>`;
@@ -148,8 +148,7 @@ export function settings() {
 <h2>Display</h2><div class="two"><label class="f"><span>Theme</span>${sel('theme', [['auto', 'Match device'], ['light', 'Light'], ['dark', 'Dark']])}</label><label class="f"><span>Clock</span>${sel('h12', [['false', '24 hour'], ['true', '12 hour']])}</label><label class="f"><span>Distance</span>${sel('unit', [['km', 'Kilometres'], ['mi', 'Miles']])}</label><label class="f"><span>Temperature</span>${sel('temp', [['C', 'Celsius'], ['F', 'Fahrenheit']])}</label></div>
 <label class="f"><span>Your name, for your share card and video</span><input data-set="name" maxlength="40" value="${esc(s.name)}"></label>
 <h2>Your data</h2><p>${u ? 'Your account keeps a copy of everything here. You can also download one.' : 'Everything is kept in this browser. Download a backup to be safe.'}</p><div class="row"><button class="btn" data-act="backup">Save backup</button><button class="btn" data-act="import">Import</button><button class="btn" data-act="csv">Export CSV</button><button class="btn danger" data-act="wipe">${u ? 'Delete account' : 'Delete everything'}</button></div>
-<p class="small" style="margin-top:14px"><a href="https://henry09027.github.io/windsock/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
-<h2>Sources</h2><p class="small soft">Schedules and live positions: AeroDataBox. Forecasts: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). Airports: OurAirports. Airlines: <a href="https://openflights.org/data.php" target="_blank" rel="noopener">OpenFlights</a> (ODbL). Flags: circle-flags. Map: Natural Earth. Don’t use Beenary for navigation or to decide when to leave for the airport without checking with your airline.</p>`;
+<p class="small" style="margin-top:14px"><a href="${SITE}privacy.html" target="_blank" rel="noopener">Privacy policy and credits</a></p>`;
 }
 
 const dt = (f, k) => f ? [localDate(f[k].sched, tzOf(f[k].iata)), clock(f[k].sched, tzOf(f[k].iata))] : ['', ''];
