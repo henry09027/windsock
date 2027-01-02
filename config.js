@@ -10,6 +10,4 @@ export const firebaseConfig = {
 };
 // Address of the relay in server/, which gives signed-in people live data without a key of their own.
 // Leave empty to require a personal key.
-/** Where shared links point. Change this when the site has its own domain. */
-export const SITE = 'https://henry09027.github.io/windsock/';
 export const sharedApi = 'https://beenary.henry09027.workers.dev';

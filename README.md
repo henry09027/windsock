@@ -3,10 +3,9 @@
 A flight tracker and logbook with an original design. Static files, hosted on GitHub Pages. Accounts and saved data use Firebase.
 
 - **Flights**: countdowns, gates, terminals, baggage belts, delays, connections, aircraft, weather, incoming aircraft and delay outlook.
-- **People**: share trips by link and follow other people's.
 - **Logbook**: lifetime and yearly statistics, route map, CSV import and export, shareable card.
 - **Airports**: live boards, weather and a world delay map.
-- **Accounts**: Google sign-in. Flights, people, settings and the data key are kept in the person's account and stay in step across devices.
+- **Accounts**: Google sign-in. Flights, settings and the data key are kept in the person's account and stay in step across devices.
 
 ## Connect accounts (once)
 

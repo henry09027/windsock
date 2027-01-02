@@ -23,7 +23,6 @@ export async function remind(flights) {
     for (const [h, title] of [[24, `${f.no} leaves in 24 hours`], [3, `${f.no} leaves in 3 hours`]]) { const at = new Date(t - h * 36e5); if (at > new Date()) L.push({ id: id++, title, body: `${f.dep.iata} to ${f.arr.iata}${h === 3 && where ? `. ${where}` : h === 24 ? '. Check-in is often open by now.' : ''}`, schedule: { at } }); } }
   L.sort((a, b) => a.schedule.at - b.schedule.at); if (L.length) await LN.schedule({ notifications: L.slice(0, 60) });
 }
-export const shareLink = url => Share.share({ title: 'My flights', url });
 export async function shareFile(name, data) {
   const blob = data instanceof Blob ? data : new Blob([data]), b64 = await new Promise((y, e) => { const r = new FileReader(); r.onload = () => y(r.result.split(',')[1]); r.onerror = e; r.readAsDataURL(blob); });
   const { uri } = await Filesystem.writeFile({ path: name, data: b64, directory: Directory.Cache }); try { await Share.share({ files: [uri] }); } catch (x) { if (!/cancel/i.test(x?.message)) throw x; }

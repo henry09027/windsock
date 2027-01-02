@@ -2,7 +2,7 @@
 // spending inside fixed limits. Nothing here is secret: the key is the Worker secret RAPIDAPI_KEY.
 import { DurableObject } from 'cloudflare:workers';
 
-const ORIGINS = ['https://beenary.app', 'https://henry09027.github.io', 'capacitor://localhost'];
+const ORIGINS = ['https://henry09027.github.io', 'capacitor://localhost'];
 const M = 6e4, H = 36e5, D = 'T\\d\\d:\\d\\d', DAY = '\\d{4}-\\d\\d-\\d\\d';
 /** The only lookups allowed: pattern, units charged by the provider, how long an answer is reused, and its trimmer. */
 const ROUTES = [
@@ -21,13 +21,6 @@ function flight(f) { const a = f.aircraft, i = a?.image, l = f.location; return 
 const row = f => ({ number: f.number, status: f.status, airline: { name: f.airline?.name }, aircraft: { model: f.aircraft?.model }, departure: stop(f.departure), arrival: stop(f.arrival), movement: stop(f.movement) });
 const side = s => s && { delayIndex: s.delayIndex, medianDelay: s.medianDelay, numTotal: s.numTotal, numCancelled: s.numCancelled };
 function delay(r) { return { airportIcao: r?.airportIcao, departuresDelayInformation: side(r?.departuresDelayInformation), arrivalsDelayInformation: side(r?.arrivalsDelayInformation) }; }
-
-/** Rebuilds a shared trip from known fields only, so seats, notes and booking references can never be stored. */
-function trip(d) {
-  const s = (v, n) => typeof v === 'string' ? v.slice(0, n) : undefined, n = v => Number.isFinite(v) ? v : undefined, side = m => ({ iata: /^[A-Z]{3}$/.test(m?.iata) ? m.iata : undefined, sched: n(m?.sched), rev: n(m?.rev), run: n(m?.run), term: s(m?.term, 8), gate: s(m?.gate, 8), desk: s(m?.desk, 20), belt: s(m?.belt, 8) });
-  const f = list(d?.f).slice(0, 25).map(x => ({ no: /^[A-Z0-9]{3,8}$/.test(x?.no) ? x.no : undefined, cs: s(x?.cs, 10), dep: side(x?.dep), arr: side(x?.arr), status: s(x?.status, 20), source: x?.source === 'api' ? 'api' : 'manual', updated: n(x?.updated) })), far = Date.now() + 400 * 24 * H;
-  return f.length && f.every(x => x.no && x.dep.iata && x.arr.iata && x.dep.sched && x.arr.sched && x.arr.sched < far) ? { n: s(d.n, 40) || 'Friend', f } : null;
-}
 
 /* ---------- who is asking ---------- */
 const b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), json = s => JSON.parse(new TextDecoder().decode(b64(s)));
@@ -53,22 +46,12 @@ async function person(req, env) {
 export default {
   async fetch(req, env) {
     const origin = req.headers.get('Origin'), head = { Vary: 'Origin', 'Cache-Control': 'no-store' };
-    if (ORIGINS.includes(origin)) Object.assign(head, { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, DELETE', 'Access-Control-Expose-Headers': 'X-Left', 'Access-Control-Max-Age': '86400' });
+    if (ORIGINS.includes(origin)) Object.assign(head, { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization', 'Access-Control-Allow-Methods': 'GET, DELETE', 'Access-Control-Expose-Headers': 'X-Left', 'Access-Control-Max-Age': '86400' });
     const no = (status, why) => Response.json({ why }, { status, headers: head });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: head });
-    const u = new URL(req.url), path = u.pathname + u.search, desk = () => env.DESK.get(env.DESK.idFromName('desk'));
-    // Shared trips: anyone with the code can read one, only signed-in people can make one.
-    const code = /^\/trips\/([A-HJ-NP-Z2-9]{10})$/.exec(path)?.[1];
-    if (code && req.method === 'GET') { const j = await desk().readTrip(code); return j ? new Response(j, { headers: { ...head, 'Content-Type': 'application/json' } }) : no(404, 'gone'); }
-    if (path === '/trips' && (req.method === 'POST' || req.method === 'DELETE')) {
-      let uid; try { uid = await person(req, env); } catch { return no(503, 'busy'); } if (!uid) return no(401, 'signin');
-      if (req.method === 'DELETE') { await desk().dropTrips(uid); return no(200, 'ok'); }
-      if (+req.headers.get('Content-Length') > 2e4) return no(413, 'big');
-      const text = await req.text(); if (text.length > 2e4) return no(413, 'big');
-      let t; try { t = trip(JSON.parse(text)); } catch { t = null; } if (!t) return no(400, 'bad');
-      const made = await desk().saveTrip(uid, JSON.stringify(t), Math.max(...t.f.map(f => f.arr.sched)) + 60 * 24 * H);
-      return made ? Response.json({ code: made }, { headers: head }) : no(429, 'day');
-    }
+    const u = new URL(req.url), path = u.pathname + u.search;
+    // Called when someone deletes their account. The path dates from shared trips, which earlier app builds still clear here.
+    if (path === '/trips' && req.method === 'DELETE') { let uid; try { uid = await person(req, env); } catch { return no(503, 'busy'); } if (!uid) return no(401, 'signin'); await env.DESK.get(env.DESK.idFromName('desk')).forget(uid); return no(200, 'ok'); }
     if (req.method !== 'GET') return no(405, 'method');
     if (path === '/') return no(200, 'ok');
     const i = ROUTES.findIndex(r => r.re.test(path)); if (i < 0) return no(404, 'route');
@@ -82,21 +65,11 @@ export default {
 export class Desk extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.sql = ctx.storage.sql; this.going = new Map(); this.line = Promise.resolve();
-    this.sql.exec('CREATE TABLE IF NOT EXISTS answers (path TEXT PRIMARY KEY, status INTEGER, body TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS spent (k TEXT PRIMARY KEY, n INTEGER, at INTEGER); CREATE TABLE IF NOT EXISTS trips (code TEXT PRIMARY KEY, uid TEXT, body TEXT, until INTEGER)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS answers (path TEXT PRIMARY KEY, status INTEGER, body TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS spent (k TEXT PRIMARY KEY, n INTEGER, at INTEGER); DROP TABLE IF EXISTS trips');
   }
   spent(k) { return this.sql.exec('SELECT n FROM spent WHERE k=?', k).toArray()[0]?.n || 0; }
   add(k, n) { this.sql.exec('INSERT INTO spent VALUES (?,MAX(0,?),?) ON CONFLICT(k) DO UPDATE SET n=MAX(0,n+?), at=excluded.at', k, n, Date.now(), n); }
-  /** The same trip shared twice keeps its code. Twenty new ones a day each. */
-  saveTrip(uid, body, until) {
-    const now = Date.now(), day = `t:${new Date(now).toISOString().slice(0, 10)}:${uid}`; if (until < now) until = now + 7 * 24 * H;
-    this.sql.exec('DELETE FROM trips WHERE until<?', now); this.sql.exec("DELETE FROM spent WHERE k LIKE 't:%' AND at<?", now - 48 * H);
-    const old = this.sql.exec('SELECT code FROM trips WHERE uid=? AND body=?', uid, body).toArray()[0]; if (old) return old.code;
-    if (this.spent(day) >= 20) return null; this.add(day, 1);
-    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.getRandomValues(new Uint8Array(10))].map(b => A[b % 32]).join('');
-    this.sql.exec('INSERT INTO trips VALUES (?,?,?,?)', code, uid, body, until); return code;
-  }
-  readTrip(code) { return this.sql.exec('SELECT body FROM trips WHERE code=? AND until>?', code, Date.now()).toArray()[0]?.body || null; }
-  dropTrips(uid) { this.sql.exec('DELETE FROM trips WHERE uid=?', uid); this.sql.exec("DELETE FROM spent WHERE k LIKE '%:' || ?", uid); }
+  forget(uid) { this.sql.exec("DELETE FROM spent WHERE k LIKE 'd:%:' || ?", uid); }
   async look(uid, path, i) {
     const { units, ttl } = ROUTES[i], iso = new Date().toISOString(), day = `d:${iso.slice(0, 10)}:${uid}`, month = `m:${iso.slice(0, 7)}`, perDay = +this.env.UNITS_PER_PERSON_PER_DAY, perMonth = +this.env.UNITS_PER_MONTH;
     const left = () => Math.max(0, Math.min(perDay - this.spent(day), perMonth - this.spent(month)));

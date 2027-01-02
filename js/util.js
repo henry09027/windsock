@@ -58,5 +58,3 @@ export function parseCsv(t) {
   if (c || r.length) { r.push(c); R.push(r); }
   return R;
 }
-export const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-export const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));

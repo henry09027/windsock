@@ -172,7 +172,7 @@ export function logbook(all, now = Date.now()) {
   return { fl, n: fl.length, dist, air, late, lost, taxi: median(taxi), short: ds[0], long: ds.at(-1), airports: top(c.ap), airlines: top(c.al), aircraft: top(c.ac), routes: top(c.rt), lands: top(c.cc), countries: Object.keys(c.cc), byMonth, byDay };
 }
 
-/* ---------- cleaning untrusted records (share links, files) ---------- */
+/* ---------- cleaning untrusted records (files) ---------- */
 const S = (v, n = 40) => typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, n) : undefined;
 const N = v => Number.isFinite(v) ? v : undefined;
 const U = v => typeof v === 'string' && /^https:\/\//.test(v) ? v.slice(0, 400) : undefined;
@@ -187,8 +187,6 @@ export function clean(f) {
     log: Array.isArray(f.log) ? f.log.slice(-40).map(l => ({ at: N(l?.at) || 0, t: S(l?.t, 200) || '' })) : [] };
 }
 export const same = (a, b) => a.no === b.no && a.dep.iata === b.dep.iata && Math.abs(a.dep.sched - b.dep.sched) < 12 * HOUR;
-/** Share links leave out booking reference, seat, cabin and notes. */
-export const shareable = f => { const { no, cs, dep, arr, status, source, updated } = f; return { no, cs, dep, arr, status, source, updated }; };
 
 /* ---------- files ---------- */
 export function fromCsv(text) {
