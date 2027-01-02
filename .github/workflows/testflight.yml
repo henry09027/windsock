@@ -21,7 +21,11 @@ jobs:
         env: { KEY_ID: '${{ secrets.ASC_KEY_ID }}', ISSUER: '${{ secrets.ASC_ISSUER_ID }}', P8: '${{ secrets.ASC_KEY_P8 }}', TEAM: '${{ secrets.APPLE_TEAM_ID }}' }
         run: |
           set -euo pipefail
-          umask 077; KEY="$RUNNER_TEMP/key.p8"; trap 'rm -f "$KEY"' EXIT; printf '%s\n' "$P8" > "$KEY"
+          umask 077; KEY="$RUNNER_TEMP/key.p8"; trap 'rm -f "$KEY"' EXIT;
+          # Accept the key however it was pasted: with or without its first and last lines, or with line breaks lost.
+          BODY=$(printf '%s' "$P8" | sed -E 's/\\n/ /g; s/-+(BEGIN|END)[A-Z ]*-+//g' | tr -d '[:space:]"')
+          { echo '-----BEGIN PRIVATE KEY-----'; printf '%s\n' "$BODY" | fold -w 64; echo '-----END PRIVATE KEY-----'; } > "$KEY"
+          openssl pkey -in "$KEY" -noout 2>/dev/null || { echo "::error::ASC_KEY_P8 is not a complete key (${#BODY} characters; about 200 expected). Paste the whole contents of the AuthKey .p8 file."; exit 1; }
           P="$RUNNER_TEMP/export.plist"
           plutil -create xml1 "$P"; plutil -insert method -string app-store-connect "$P"; plutil -insert destination -string upload "$P"; plutil -insert signingStyle -string automatic "$P"; plutil -insert teamID -string "$TEAM" "$P"
           xcodebuild -exportArchive -archivePath build/Beenary.xcarchive -exportPath build/out -exportOptionsPlist "$P" -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
