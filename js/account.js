@@ -56,6 +56,7 @@ function quick(L, base, R) {
   for (const k of new Set([...Object.keys(b.base), ...Object.keys(pick(base, true))])) if (b.base[k] !== base[k]) push[k] = L[k] ?? null;
   return { out: { ...a.out, ...b.out }, push, base: { ...a.base, ...b.base } };
 }
+export const token = async () => cloud?.token?.();
 export async function signIn(kind = 'google') {
   if (!cloud) throw new Error('Sign-in couldn’t load. Check your connection and reload the page.');
   try { if (isApp) await cloud.signInWith(await native.credential(kind)); else await cloud.signIn(); } catch (e) {

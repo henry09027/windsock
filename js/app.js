@@ -1,4 +1,5 @@
-import { acct, start, sync, signIn, signOut, eraseAccount } from './account.js';
+import { sharedApi } from '../config.js';
+import { acct, token, start, sync, signIn, signOut, eraseAccount } from './account.js';
 import { isApp, native, SITE } from './platform.js';
 import { S, load, save, saved, restore, wipe, backup } from './store.js';
 import * as M from './model.js';
@@ -23,6 +24,7 @@ const close = () => dlg.close();
 function fillList() { const d = $('#apl', dlg); if (d) d.innerHTML = [...M.ref.ap.values()].filter(a => a.size > 0).map(a => `<option value="${a.iata}">${esc(a.city)}, ${esc(a.name)}</option>`).join(''); }
 function download(name, text, type) { if (isApp) return native.shareFile(name, text).catch(() => toast('That file couldn’t be shared.')); const a = document.createElement('a'); a.href = text instanceof Blob ? URL.createObjectURL(text) : URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2e4); }
 function theme() { const t = S.set.theme, d = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = d ? 'dark' : 'light'; globe?.draw(); }
+A.cfg.shared = sharedApi; A.cfg.signedIn = () => !!acct.user; A.cfg.token = token;
 function syncCfg() { A.cfg.key = S.set.key; A.cfg.provider = S.set.provider; }
 A.cfg.onCall = n => { const m = new Date().toISOString().slice(0, 7); if (S.use.m !== m) S.use = { m, n: 0 }; S.use.n += n; save(); };
 /** The flight on screen: mine, or one shared by someone. */
@@ -84,12 +86,12 @@ function quietRender() { if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeEl
 
 /* ---------- live updates ---------- */
 /** How long a reading stays fresh: short near departure and landing, long otherwise, to spare the data plan. */
-function ttl(f) { const t = now(), d = M.depT(f) - t, p = M.phase(f); if (['air', 'taxi', 'boarding'].includes(p)) return 10 * MIN; if (d < 3 * HOUR) return 10 * MIN; if (d < DAY) return HOUR; return 12 * HOUR; }
-function due(f) { const t = now(); if (!S.set.key || f.source === 'sample' || ui.busy.has(f.id) || t - (X[f.id]?.tried || 0) < 5 * MIN) return false; if (M.depT(f) - t > 7 * DAY) return false; if (M.arrT(f) < t - 2 * HOUR && (f.status === 'Arrived' || f.updated > M.arrT(f) + HOUR || M.arrT(f) < t - DAY)) return false; return t - f.updated > ttl(f); }
+function ttl(f) { const t = now(), d = M.depT(f) - t, p = M.phase(f), own = A.source() === 'own'; if (['air', 'taxi', 'boarding'].includes(p)) return (own ? 10 : 30) * MIN; if (d < 3 * HOUR) return (own ? 10 : 20) * MIN; if (d < DAY) return (own ? 1 : 4) * HOUR; return (own ? 12 : 48) * HOUR; }
+function due(f) { const t = now(); if (!A.source() || f.source === 'sample' || ui.busy.has(f.id) || t - (X[f.id]?.tried || 0) < 5 * MIN) return false; if (M.depT(f) - t > 7 * DAY) return false; if (M.arrT(f) < t - 2 * HOUR && (f.status === 'Arrived' || f.updated > M.arrT(f) + HOUR || M.arrT(f) < t - DAY)) return false; return t - f.updated > ttl(f); }
 async function refresh(f, loud) {
   const x = X[f.id] ||= {}; if (ui.busy.has(f.id)) return; x.tried = now(); x.err = '';
   if (f.source === 'sample') return loud && toast('Sample flights don’t update.');
-  if (!S.set.key) { await extras(f); return loud && toast('Add a flight data key in Settings for live times.'); }
+  if (!A.source()) { await extras(f); return loud && toast(sharedApi ? 'Sign in for live times.' : 'Add a flight data key in Settings for live times.'); }
   ui.busy.add(f.id); quietRender();
   try {
     const L = await A.byNumber(f.no, localDate(f.dep.sched, M.ap(f.dep.iata).tz)), n = L.find(y => y.dep.iata === f.dep.iata && Math.abs(y.dep.sched - f.dep.sched) < 12 * HOUR);
@@ -98,7 +100,7 @@ async function refresh(f, loud) {
       const ac = n.ac ? { ...(f.ac?.reg === n.ac.reg ? f.ac : {}), ...Object.fromEntries(Object.entries(n.ac).filter(e => e[1])) } : f.ac;
       Object.assign(f, { dep: n.dep, arr: n.arr, status: n.status, cs: n.cs, al: n.al, ac, loc: n.loc, source: 'api', updated: now() });
       ch.filter(c => c.big || !S.set.quiet).forEach(c => notify(c.t, f)); if (loud) toast(ch.length ? ch.at(-1).t : 'Up to date. Nothing has changed.');
-      const d = M.depT(f) - now(); if (f.ac?.reg && d > 0 && d < 25 * HOUR && now() - (f.inbound?.at || x.inbAt || 0) > 45 * MIN) { x.inbAt = now(); f.inbound = await A.inbound(f) || f.inbound; }
+      const d = M.depT(f) - now(); if (f.ac?.reg && d > 0 && d < 25 * HOUR && d < (A.source() === 'own' ? 25 : 8) * HOUR && now() - (f.inbound?.at || x.inbAt || 0) > (A.source() === 'own' ? 45 : 90) * MIN) { x.inbAt = now(); f.inbound = await A.inbound(f) || f.inbound; }
     } else x.err = 'The data service has no record of this flight on that date yet.';
   } catch (e) { x.err = e.message; }
   ui.busy.delete(f.id); save(); remind(); quietRender(); extras(f);
@@ -119,7 +121,7 @@ const forms = {
   async find(d) {
     const p = M.parseNo(d.no); if (!p) return showFound('That doesn’t look like a flight number. Try something like BA117.', 1);
     showFound('<p>Looking…</p>');
-    if (!S.set.key) { let r = null; try { r = await A.usualRoute(p.no); } catch { /* offline */ } if (!dlg.open) return; mode('hand', { no: p.no, date: d.date, ...r }); return showFound(r ? `<p>${esc(p.no)} usually flies ${r.from} to ${r.to}. Check that and add the times from your ticket. With a flight data key, Beenary fills these in.</p>` : '<p>Add the details from your ticket. With a flight data key, Beenary fills these in.</p>'); }
+    if (!A.source()) { let r = null; try { r = await A.usualRoute(p.no); } catch { /* offline */ } if (!dlg.open) return; mode('hand', { no: p.no, date: d.date, ...r }); return showFound(r ? `<p>${esc(p.no)} usually flies ${r.from} to ${r.to}. Check that and add the times from your ticket. ${sharedApi ? 'Sign in and Beenary fills these in for you.' : 'With a flight data key, Beenary fills these in.'}</p>` : `<p>Add the details from your ticket. ${sharedApi ? 'Sign in and Beenary fills these in for you.' : 'With a flight data key, Beenary fills these in.'}</p>`); }
     found = await A.byNumber(p.no, d.date);
     showFound(found.length ? `<ul class="list">${found.map((f, i) => `<li><button class="item" data-act="pick" data-i="${i}"><span class="grow"><b class="num">${f.dep.iata} ${clock(f.dep.sched, M.ap(f.dep.iata).tz)} → ${f.arr.iata} ${clock(f.arr.sched, M.ap(f.arr.iata).tz)}</b><br><span class="small soft">${esc(M.airlineName(f.al))} ${esc(f.no)}</span></span><span>Add</span></button></li>`).join('')}</ul>` : '<p>No flight with that number on that date. Check the date at the departure airport, or add it by hand.</p>');
   },
@@ -201,7 +203,7 @@ const act = {
   unfriend: e => { const i = +e.dataset.i; open(V.dlg.ask(`Stop following ${esc(S.people[i].name)}?`, 'You can follow them again with their link.', 'Stop following', 'unfriend2', 1)); pending = i; }, unfriend2: () => { S.people.splice(pending, 1); close(); commit(); },
   year: e => { ui.year = e.dataset.y; render(); drawMap(true); }, heat: e => { ui.heat = e.checked; drawMap(); }, card,
   star: e => { const c = e.dataset.c; S.stars = S.stars.includes(c) ? S.stars.filter(x => x !== c) : [...S.stars, c]; commit(); }, dir: e => { ui.dir = e.dataset.d; render(); },
-  async board() { const c = route()[1], x = AX[c], tz = M.ap(c).tz, a = now() - HOUR, l = t => `${localDate(t, tz)}T${clock(t, tz)}`; x.busy = true; x.err = ''; render(); try { x.board = await A.board(c, l(a), l(a + 11 * HOUR)); x.delay = await A.airportDelay(c); } catch (e) { x.err = e.message; } x.busy = false; quietRender(); },
+  async board() { const c = route()[1], x = AX[c], tz = M.ap(c).tz, a = Math.floor(now() / (30 * MIN)) * 30 * MIN - HOUR, l = t => `${localDate(t, tz)}T${clock(t, tz)}`; x.busy = true; x.err = ''; render(); try { x.board = await A.board(c, l(a), l(a + 11 * HOUR)); x.delay = await A.airportDelay(c); } catch (e) { x.err = e.message; } x.busy = false; quietRender(); },
   async alldelays(e) { e.disabled = true; e.textContent = 'Loading…'; ui.allErr = ''; try { ui.all = await A.allDelays(); } catch (x) { ui.allErr = x.message; } quietRender(); },
   key: () => { const k = $('#key').value.trim(); if (!k) return toast('Paste your key first.'); S.set.key = k; syncCfg(); commit(); toast(acct.user ? 'Key saved to your account.' : 'Key saved on this device.'); tick(); }, nokey: () => { S.set.key = ''; syncCfg(); commit(); },
   restore: () => { restore(pending); pending = null; close(); syncCfg(); theme(); location.hash = '#/flights'; render(); toast('Backup restored.'); },

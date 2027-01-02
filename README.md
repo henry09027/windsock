@@ -21,6 +21,10 @@ Anyone who administers the Firebase project can read what is stored in it, inclu
 
 ## Live data
 
+Signed-in people get live data through the relay in `server/`, a Cloudflare Worker that holds the AeroDataBox key. Limits are set in `server/wrangler.jsonc`. To deploy, add the repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `RAPIDAPI_KEY`, run the **Deploy the relay** action, and put the address it prints in `config.js` (`sharedApi`) and in the `connect-src` list in `index.html`. Test with `npm run test:relay`.
+
+### With a personal key
+
 Schedules, gates, delays and live positions need an AeroDataBox key from RapidAPI or API.Market. Enter it in Settings. It is saved to your account when you are signed in, otherwise in that browser. **Never commit a key to this repository.**
 
 Weather and usual routes need no key.

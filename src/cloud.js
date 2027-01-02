@@ -16,6 +16,8 @@ export const signInWith = c => signInWithCredential(auth, c.providerId === 'appl
 export const confirmPopup = () => reauthenticateWithPopup(auth, auth.currentUser.providerData[0]?.providerId === 'apple.com' ? new OAuthProvider('apple.com') : new GoogleAuthProvider());
 export const removeUser = () => deleteUser(auth.currentUser);
 export const provider = () => auth.currentUser?.providerData[0]?.providerId;
+/** A short-lived proof of who is signed in, for the relay. */
+export const token = () => auth.currentUser?.getIdToken();
 export const leave = () => signOut(auth);
 
 const home = uid => doc(db, 'users', uid), shelf = uid => collection(db, 'users', uid, 'flights');

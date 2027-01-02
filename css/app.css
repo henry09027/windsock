@@ -49,3 +49,4 @@ dialog{border:1px solid var(--rule);border-radius:6px;background:var(--bg);color
 @media print{#map,nav,.btn{display:none}}
 ul.say.log.panel{padding:4px 14px}
 main:focus{outline:0}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}summary::after{content:"+";margin-left:auto;font-size:1.3rem}details[open] summary::after{content:"–"}details{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:2px 14px}details[open]{padding-bottom:14px}

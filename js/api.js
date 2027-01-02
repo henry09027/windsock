@@ -1,4 +1,4 @@
-// Network calls. Schedules come from AeroDataBox with the user's own key.
+// Network calls. Schedules come from AeroDataBox: through our relay for signed-in people, or directly with their own key.
 // Live positions come with them. Weather and usual routes come from open services with no key.
 import { ap, parseNo, ref } from './model.js';
 import { MIN, HOUR, DAY, spanMin, localDate, uid } from './util.js';
@@ -7,7 +7,9 @@ export const PROVIDERS = {
   rapid: { name: 'RapidAPI', base: 'https://aerodatabox.p.rapidapi.com', head: k => ({ 'X-RapidAPI-Key': k, 'X-RapidAPI-Host': 'aerodatabox.p.rapidapi.com' }), url: 'https://rapidapi.com/aedbx-aedbx/api/aerodatabox' },
   market: { name: 'API.Market', base: 'https://prod.api.market/api/v1/aedbx/aerodatabox', head: k => ({ 'x-api-market-key': k }), url: 'https://api.market/store/aedbx/aerodatabox' }
 };
-export const cfg = { key: '', provider: 'rapid', onCall() {} };
+export const cfg = { key: '', provider: 'rapid', shared: '', signedIn: () => false, token: async () => '', left: null, onCall() {} };
+/** Where live data would come from right now: 'own' key, 'shared' relay, or '' for nowhere. */
+export const source = () => cfg.key ? 'own' : cfg.shared && cfg.signedIn() ? 'shared' : '';
 export class ApiError extends Error { constructor(m, code) { super(m); this.code = code; } }
 
 const cache = new Map();
@@ -25,8 +27,9 @@ async function get(url, headers, ms = 15000) {
 let chain = Promise.resolve();
 /** Calls run one at a time, about one a second, because free plans allow little more. */
 function adb(path, units = 2) {
-  if (!cfg.key) return Promise.reject(new ApiError('Add a flight data key in Settings to look this up.', 'key'));
+  if (!source()) return Promise.reject(new ApiError(cfg.shared ? 'Sign in for live flight data.' : 'Add a flight data key in Settings to look this up.', 'key'));
   const run = chain.then(async () => {
+    if (source() === 'shared') return relay(path);
     const p = PROVIDERS[cfg.provider]; cfg.onCall(units);
     const r = await get(p.base + path, p.head(cfg.key));
     await new Promise(z => setTimeout(z, 1100));
@@ -40,6 +43,13 @@ function adb(path, units = 2) {
   chain = run.catch(() => {}); return run;
 }
 
+async function relay(path) {
+  const t = await cfg.token(); if (!t) throw new ApiError('Sign in again for live flight data.', 'key');
+  const r = await get(cfg.shared + path, { Authorization: 'Bearer ' + t }, 25000), left = r.headers.get('X-Left'); if (left !== null) cfg.left = +left;
+  if (r.status === 204) return null; if (r.ok) return r.json();
+  const why = (await r.json().catch(() => ({}))).why;
+  throw new ApiError({ day: 'You’ve used today’s live lookups. They reset at midnight UTC, or you can add your own key in Settings.', month: 'Beenary’s shared live data has run out for this month. Flights you entered still work, or you can add your own key in Settings.', plan: 'Beenary’s shared live data is at its limit for now. You can add your own key in Settings.', signin: 'Sign in again for live flight data.', bad: 'The data service does not cover that flight or date.' }[why] || 'Live data isn’t available right now. Try again in a minute.', why || 'srv');
+}
 const ts = t => { const s = t?.utc; if (!s) return undefined; const v = Date.parse(s.replace(' ', 'T')); return Number.isFinite(v) ? v : undefined; };
 const mv = m => ({ iata: m?.airport?.iata || ref.icao.get(m?.airport?.icao)?.iata, sched: ts(m?.scheduledTime), rev: ts(m?.revisedTime) ?? ts(m?.predictedTime), run: ts(m?.runwayTime), term: m?.terminal, gate: m?.gate, desk: m?.checkInDesk, belt: m?.baggageBelt });
 export function fromAdb(r) {

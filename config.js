@@ -8,3 +8,6 @@ export const firebaseConfig = {
   messagingSenderId: '1091614982558',
   appId: '1:1091614982558:web:70c307aa4fea4fa073d68f'
 };
+// Address of the relay in server/, which gives signed-in people live data without a key of their own.
+// Leave empty to require a personal key.
+export const sharedApi = '';

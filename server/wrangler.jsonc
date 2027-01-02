@@ -1,0 +1,17 @@
+{
+  "name": "beenary",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // Errors are logged, but not who asked for what.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "durable_objects": { "bindings": [{ "name": "DESK", "class_name": "Desk" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Desk"] }],
+  "vars": {
+    "FIREBASE_PROJECT": "windsock-abff2",
+    // Most units everyone together can use in a month. The free plan has 400, Pro has 5,000. Keep a little spare.
+    "UNITS_PER_MONTH": "380",
+    // Most units one person can use in a day. A flight check costs 2, an airport board 2, a delay report 6.
+    "UNITS_PER_PERSON_PER_DAY": "30"
+  }
+}
